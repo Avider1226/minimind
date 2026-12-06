@@ -14,6 +14,11 @@ from model.model_minimind import MiniMindConfig, MiniMindForCausalLM  # noqa: E4
 
 LOCAL_MODEL = ROOT / "out" / "full_sft_768.pth"
 MODEL_URL = os.getenv("MINIMIND_MODEL_URL", "")
+try:
+    MODEL_URL = st.secrets.get("MINIMIND_MODEL_URL", MODEL_URL)
+except Exception:
+    # Local runs may not have a Streamlit secrets file.
+    pass
 TOKENIZER_DIR = ROOT / "model"
 
 st.set_page_config(page_title="MiniMind · 在线体验", page_icon="🧠", layout="centered")
