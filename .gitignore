@@ -4,3 +4,7 @@ __pycache__/
 out
 website/
 docs-minimind/
+/out/
+/checkpoints/
+/dataset/pretrain_t2t_mini.jsonl
+/dataset/sft_t2t_mini.jsonl

@@ -2028,3 +2028,12 @@ python llmexport.py --path /path/to/模型路径/ --export mnn --hqq --dst_path 
 # ⚖️ 开源协议
 
 本项目采用 [Apache License 2.0](LICENSE) 开源协议。
+
+## 在线体验
+
+MiniMind SFT 对话页面和部署说明见 [`webapp/`](webapp/README.md)。本地运行方式：
+
+```bash
+pip install -r webapp/requirements.txt
+streamlit run webapp/app.py
+```

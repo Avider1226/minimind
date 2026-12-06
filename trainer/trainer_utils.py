@@ -98,7 +98,12 @@ def lm_checkpoint(lm_config, weight='full_sft', model=None, optimizer=None, epoc
         state_dict = {k: v.cpu() for k, v in raw_model.state_dict().items()}
         ckp_tmp = ckp_path + '.tmp'
         torch.save({k: v.half() for k, v in state_dict.items()}, ckp_tmp)
-        os.replace(ckp_tmp, ckp_path)
+        try:
+            os.replace(ckp_tmp, ckp_path)
+        except PermissionError as e:
+            # The separate training output is already saved by the caller. Do not
+            # abort here; continue and write the full resume checkpoint below.
+            Logger(f'模型快照替换失败，保留临时文件并继续保存续训检查点: {e}')
         wandb_id = None
         if wandb:
             if hasattr(wandb, 'get_run'):
@@ -126,12 +131,27 @@ def lm_checkpoint(lm_config, weight='full_sft', model=None, optimizer=None, epoc
 
         resume_tmp = resume_path + '.tmp'
         torch.save(resume_data, resume_tmp)
-        os.replace(resume_tmp, resume_path)
+        try:
+            os.replace(resume_tmp, resume_path)
+        except PermissionError as e:
+            # Windows may briefly lock an existing checkpoint (for example, while
+            # antivirus software scans it). Keep the fully-written tmp file and
+            # continue training; resume mode will prefer this file if it is valid.
+            Logger(f'检查点替换失败，保留临时检查点供续训使用: {e}')
         del state_dict, resume_data
         torch.cuda.empty_cache()
     else:  # 加载模式
-        if os.path.exists(resume_path):
-            ckp_data = torch.load(resume_path, map_location='cpu')
+        resume_tmp = resume_path + '.tmp'
+        ckp_data = None
+        if os.path.exists(resume_tmp):
+            try:
+                ckp_data = torch.load(resume_tmp, map_location='cpu', weights_only=False)
+                Logger(f'从临时检查点恢复: {resume_tmp}')
+            except Exception as e:
+                Logger(f'临时检查点无法读取，将回退到上一个正式检查点: {e}')
+        if ckp_data is None and os.path.exists(resume_path):
+            ckp_data = torch.load(resume_path, map_location='cpu', weights_only=False)
+        if ckp_data is not None:
             saved_ws = ckp_data.get('world_size', 1)
             current_ws = dist.get_world_size() if dist.is_initialized() else 1
             if saved_ws != current_ws:
